@@ -1,12 +1,16 @@
 import sys
+from App import logic
+from DataStructures.Graph import digraph as D
+from DataStructures.List import array_list as al
+
+sys.setrecursionlimit(1000 * 10)
 
 
 def new_logic():
     """
         Se crea una instancia del controlador
     """
-    #TODO: Llamar la función de la lógica donde se crean las estructuras de datos
-    pass
+    return logic.new_logic()
 
 def print_menu():
     print("Bienvenido")
@@ -23,8 +27,19 @@ def load_data(control):
     """
     Carga los datos
     """
-    #TODO: Realizar la carga de datos
-    pass
+    tamanos = ["05", "25", "50", "75", "100"]
+    print("Seleccione el tamaño de los archivos (% del dataset): 05, 25, 50, 75, 100")
+    opcion = input().strip()
+    if opcion not in tamanos:
+        print("Opción errónea, se usará 05.")
+        opcion = "05"
+    inicio = logic.get_time()
+    logic.load_data(control, opcion)
+    fin = logic.get_time()
+    print("Tiempo de carga (ms):", round(logic.delta_time(inicio, fin), 2))
+    print("Total de nodos cargados:", D.order(control["grafo_dirigido"]))
+    print("Total de arcos del grafo dirigido:", D.size(control["grafo_dirigido"]))
+    print("Total de arcos del grafo no dirigido:", D.size(control["grafo_no_dirigido"]))
 
 
 def print_data(control, id):
@@ -34,12 +49,89 @@ def print_data(control, id):
     #TODO: Realizar la función para imprimir un elemento
     pass
 
+def imprimir_tabla(columnas, filas):
+    """
+    Imprime una tabla de texto alineada (sin librerías externas)
+    """
+    anchos = []
+    for i in range(len(columnas)):
+        ancho = len(columnas[i])
+        for fila in filas:
+            if len(str(fila[i])) > ancho:
+                ancho = len(str(fila[i]))
+        anchos.append(ancho)
+    linea = "+" + "+".join("-" * (a + 2) for a in anchos) + "+"
+    print(linea)
+    print("| " + " | ".join(columnas[i].ljust(anchos[i]) for i in range(len(columnas))) + " |")
+    print(linea)
+    for fila in filas:
+        print("| " + " | ".join(str(fila[i]).ljust(anchos[i]) for i in range(len(columnas))) + " |")
+    print(linea)
+
+
+def primeros_y_ultimos(lista, limite, n):
+    """
+    Retorna una lista de Python con todos los elementos si hay hasta "limite",
+    o con los primeros n y los ultimos n si hay mas.
+    """
+    total = al.size(lista)
+    elementos = []
+    if total <= limite:
+        for i in range(total):
+            elementos.append(al.get_element(lista, i))
+    else:
+        for i in range(n):
+            elementos.append(al.get_element(lista, i))
+        for i in range(total - n, total):
+            elementos.append(al.get_element(lista, i))
+    return elementos
+
+
 def print_req_1(control):
     """
         Función que imprime la solución del Requerimiento 1 en consola
     """
-    # TODO: Imprimir el resultado del requerimiento 1
-    pass
+    # Paso 1: pedir los datos al usuario
+    try:
+        origen = int(input("Id del nodo de origen: "))
+        destino = int(input("Id del nodo de destino: "))
+    except ValueError:
+        print("Los identificadores de los nodos deben ser números enteros.\n")
+        return
+
+    # Paso 2: llamar a la lógica
+    inicio = logic.get_time()
+    resultado = logic.req_1(control, origen, destino)
+    fin = logic.get_time()
+
+    # Paso 3: imprimir el resultado
+    if "error" in resultado:
+        print("\n" + resultado["error"] + "\n")
+        return
+
+    nodos = resultado["nodos"]
+    arcos = resultado["arcos"]
+    print("\nTiempo de ejecución (ms):", round(logic.delta_time(inicio, fin), 2))
+    print("Número total de nodos de la ruta:", al.size(nodos))
+    print("Número total de segmentos (arcos) de la ruta:", al.size(arcos))
+    print("Distancia total de la ruta (m):", round(resultado["distancia_total"], 2))
+    print("Tiempo estimado total de viaje (s):", round(resultado["tiempo_total"], 2))
+
+    filas_nodos = []
+    for nodo in primeros_y_ultimos(nodos, 10, 5):
+        filas_nodos.append([nodo["node_id"], nodo["latitude"], nodo["longitude"]])
+    print("\nNodos de la ruta (del origen al destino):")
+    imprimir_tabla(["Id del nodo", "Latitud", "Longitud"], filas_nodos)
+
+    filas_arcos = []
+    for arco in primeros_y_ultimos(arcos, 10, 5):
+        nombre = arco["name"]
+        if nombre is None or nombre.strip() == "":
+            nombre = "Vía sin nombre"
+        filas_arcos.append([arco["edge_id"], nombre, arco["speed_kph"]])
+    print("\nSegmentos de la ruta (en el orden de la ruta):")
+    imprimir_tabla(["Id del arco", "Nombre de la vía", "Velocidad estimada (km/h)"], filas_arcos)
+    print()
 
 
 def print_req_2(control):

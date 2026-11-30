@@ -3,6 +3,7 @@ import csv
 import os
 from DataStructures.Graph import digraph as D
 from DataStructures.Graph import bfs as BFS
+from DataStructures.Graph import dijkstra as DIJ
 from DataStructures.List import array_list as al
 from DataStructures.Map import map_linear_probing as mlp
 from DataStructures.Stack import stack as st
@@ -18,8 +19,12 @@ def new_logic():
     """
     return {"grafo_dirigido": D.new_graph(1000),
             "grafo_no_dirigido": D.new_graph(1000),
+            "grafo_dirigido_tiempo": D.new_graph(1000),
             "info_arcos": mlp.new_map(1000, 0.5),
-            "info_arcos_no_dirigido": mlp.new_map(1000, 0.5)}
+            "info_arcos_no_dirigido": mlp.new_map(1000, 0.5),
+            "lista_nodos": al.new_list(),
+            "lista_arcos": al.new_list(),
+            "resumen": {}}
 
 
 # Funciones para la carga de datos
@@ -35,9 +40,16 @@ def load_data(catalog, filename):
     inverso (mismas propiedades y mismo edge_id). Solo lo usa el Req. 5.
     info_arcos: mapa (source, target) -> registro completo del arco del grafo dirigido.
     info_arcos_no_dirigido: lo mismo para el grafo no dirigido (incluye los arcos inversos).
+    grafo_dirigido_tiempo: copia del grafo dirigido con travel_time_s como peso (grafo_dirigido
+    usa distance_m); permite ejecutar Dijkstra por tiempo y por distancia.
     """
     grafo = catalog["grafo_dirigido"]
     grafo_nd = catalog["grafo_no_dirigido"]
+    grafo_t = catalog["grafo_dirigido_tiempo"]
+    semaforos = 0
+    un_sentido = 0
+    arco_mayor_tiempo = None
+    arco_mayor_distancia = None
 
     with open(data_dir + "nodes-" + filename + ".csv", encoding="utf-8") as archivo:
         for nodo in csv.DictReader(archivo):
@@ -47,6 +59,10 @@ def load_data(catalog, filename):
             nodo["traffic_signal"] = nodo["traffic_signal"] == "True"
             D.insert_vertex(grafo, nodo["node_id"], nodo)
             D.insert_vertex(grafo_nd, nodo["node_id"], nodo)
+            D.insert_vertex(grafo_t, nodo["node_id"], nodo)
+            al.add_last(catalog["lista_nodos"], nodo)
+            if nodo["traffic_signal"]:
+                semaforos += 1
 
     with open(data_dir + "edges-" + filename + ".csv", encoding="utf-8") as archivo:
         for arco in csv.DictReader(archivo):
@@ -57,8 +73,21 @@ def load_data(catalog, filename):
             arco["speed_kph"] = float(arco["speed_kph"])
             arco["travel_time_s"] = float(arco["travel_time_s"])
             arco["oneway"] = arco["oneway"] == "True"
+            al.add_last(catalog["lista_arcos"], arco)
+            if arco["oneway"]:
+                un_sentido += 1
+            if (arco_mayor_tiempo is None or arco["travel_time_s"] > arco_mayor_tiempo["travel_time_s"]
+                    or (arco["travel_time_s"] == arco_mayor_tiempo["travel_time_s"]
+                        and arco["edge_id"] < arco_mayor_tiempo["edge_id"])):
+                arco_mayor_tiempo = arco
+            if (arco_mayor_distancia is None or arco["distance_m"] > arco_mayor_distancia["distance_m"]
+                    or (arco["distance_m"] == arco_mayor_distancia["distance_m"]
+                        and arco["edge_id"] > arco_mayor_distancia["edge_id"])):
+                arco_mayor_distancia = arco
             D.add_edge(grafo, arco["source"], arco["target"], arco["distance_m"])
             mlp.put(catalog["info_arcos"], (arco["source"], arco["target"]), arco)
+
+            D.add_edge(grafo_t, arco["source"], arco["target"], arco["travel_time_s"])
 
             D.add_edge(grafo_nd, arco["source"], arco["target"], arco["distance_m"])
             mlp.put(catalog["info_arcos_no_dirigido"], (arco["source"], arco["target"]), arco)
@@ -71,7 +100,25 @@ def load_data(catalog, filename):
                 mlp.put(catalog["info_arcos_no_dirigido"],
                         (inverso["source"], inverso["target"]), inverso)
 
+    catalog["lista_nodos"] = al.merge_sort(catalog["lista_nodos"], comparar_id_nodo)
+    catalog["lista_arcos"] = al.merge_sort(catalog["lista_arcos"], comparar_id_arco)
+    catalog["resumen"] = {"nodos": D.order(grafo),
+                          "arcos_dirigido": D.size(grafo),
+                          "arcos_no_dirigido": D.size(grafo_nd),
+                          "arco_mayor_tiempo": arco_mayor_tiempo["edge_id"],
+                          "arco_mayor_distancia": arco_mayor_distancia["edge_id"],
+                          "semaforos": semaforos,
+                          "un_sentido": un_sentido}
     return catalog
+
+
+def comparar_id_nodo(nodo1, nodo2):
+    return nodo1["node_id"] < nodo2["node_id"]
+
+
+def comparar_id_arco(arco1, arco2):
+    return arco1["edge_id"] < arco2["edge_id"]
+
 
 # Funciones de consulta sobre el catálogo
 
@@ -141,12 +188,72 @@ def req_3(catalog):
     pass
 
 
-def req_4(catalog):
+def contar_nodos_ruta(estructura, vertice, cuentas):
+    if mlp.contains(cuentas, vertice):
+        return mlp.get(cuentas, vertice)
+    anterior = mlp.get(estructura["visited"], vertice)["edge_from"]
+    if anterior is None:
+        total = 1
+    else:
+        total = 1 + contar_nodos_ruta(estructura, anterior, cuentas)
+    mlp.put(cuentas, vertice, total)
+    return total
+
+
+def req_4(catalog, origen):
     """
-    Retorna el resultado del requerimiento 4
+    Retorna el resultado del requerimiento 4: tiempos minimos y distancias minimas desde
+    un nodo inicial hacia todos los nodos alcanzables (Dijkstra por tiempo y por distancia).
+
+    Retorna un diccionario con "alcanzables", "no_alcanzables", "mas_lejano_tiempo",
+    "mas_lejano_distancia" y "detalle" (lista de diccionarios ordenada por id), o un
+    diccionario con la llave "error" si el nodo no existe.
     """
-    # TODO: Modificar el requerimiento 4
-    pass
+    grafo_distancia = catalog["grafo_dirigido"]
+    grafo_tiempo = catalog["grafo_dirigido_tiempo"]
+
+    if not D.contains_vertex(grafo_distancia, origen):
+        return {"error": "El nodo " + str(origen) + " no existe en el grafo."}
+
+    por_tiempo = DIJ.dijkstra(grafo_tiempo, origen)
+    por_distancia = DIJ.dijkstra(grafo_distancia, origen)
+
+    vertices = D.vertices(grafo_tiempo)
+    ids = al.new_list()
+    for i in range(al.size(vertices)):
+        vertice = al.get_element(vertices, i)
+        if DIJ.has_path_to(por_tiempo, vertice):
+            al.add_last(ids, vertice)
+    ids = al.merge_sort(ids)
+
+    cuentas_tiempo = mlp.new_map(al.size(ids), 0.5)
+    cuentas_distancia = mlp.new_map(al.size(ids), 0.5)
+    detalle = al.new_list()
+    mas_lejano_tiempo = None
+    mas_lejano_distancia = None
+    mayor_tiempo = -1.0
+    mayor_distancia = -1.0
+    for i in range(al.size(ids)):
+        vertice = al.get_element(ids, i)
+        tiempo = DIJ.dist_to(por_tiempo, vertice)
+        distancia = DIJ.dist_to(por_distancia, vertice)
+        al.add_last(detalle, {"id": vertice,
+                              "nodos_tiempo": contar_nodos_ruta(por_tiempo, vertice, cuentas_tiempo),
+                              "tiempo": tiempo,
+                              "nodos_distancia": contar_nodos_ruta(por_distancia, vertice, cuentas_distancia),
+                              "distancia": distancia})
+        if tiempo > mayor_tiempo:
+            mayor_tiempo = tiempo
+            mas_lejano_tiempo = vertice
+        if distancia > mayor_distancia:
+            mayor_distancia = distancia
+            mas_lejano_distancia = vertice
+
+    return {"alcanzables": al.size(ids),
+            "no_alcanzables": D.order(grafo_tiempo) - al.size(ids),
+            "mas_lejano_tiempo": mas_lejano_tiempo,
+            "mas_lejano_distancia": mas_lejano_distancia,
+            "detalle": detalle}
 
 
 def req_5(catalog):

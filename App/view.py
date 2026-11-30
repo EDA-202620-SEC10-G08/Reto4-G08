@@ -37,9 +37,29 @@ def load_data(control):
     logic.load_data(control, opcion)
     fin = logic.get_time()
     print("Tiempo de carga (ms):", round(logic.delta_time(inicio, fin), 2))
-    print("Total de nodos cargados:", D.order(control["grafo_dirigido"]))
-    print("Total de arcos del grafo dirigido:", D.size(control["grafo_dirigido"]))
-    print("Total de arcos del grafo no dirigido:", D.size(control["grafo_no_dirigido"]))
+    resumen = control["resumen"]
+    print("Total de nodos cargados:", resumen["nodos"])
+    print("Total de arcos del grafo dirigido:", resumen["arcos_dirigido"])
+    print("Total de arcos del grafo no dirigido:", resumen["arcos_no_dirigido"])
+    print("Id del arco con mayor tiempo estimado:", resumen["arco_mayor_tiempo"])
+    print("Id del arco con mayor distancia:", resumen["arco_mayor_distancia"])
+    print("Número de nodos con traffic_signal=true:", resumen["semaforos"])
+    print("Número de arcos de un solo sentido (oneway=True):", resumen["un_sentido"])
+
+    filas_nodos = []
+    for nodo in primeros_y_ultimos(control["lista_nodos"], 10, 5):
+        filas_nodos.append([nodo["node_id"], nodo["latitude"], nodo["longitude"], nodo["traffic_signal"]])
+    print("\nCinco primeros y cinco últimos nodos (ordenados por node_id):")
+    imprimir_tabla(["Id", "Latitud", "Longitud", "Semáforo"], filas_nodos)
+
+    filas_arcos = []
+    for arco in primeros_y_ultimos(control["lista_arcos"], 10, 5):
+        filas_arcos.append([arco["edge_id"], arco["source"], arco["target"], arco["distance_m"],
+                            arco["speed_kph"], arco["travel_time_s"], arco["highway"]])
+    print("\nCinco primeros y cinco últimos arcos (ordenados por edge_id):")
+    imprimir_tabla(["Id", "Origen", "Destino", "Distancia (m)", "Velocidad (km/h)",
+                    "Tiempo (s)", "Clasificación de vía"], filas_arcos)
+    print()
 
 
 def print_data(control, id):
@@ -154,8 +174,35 @@ def print_req_4(control):
     """
         Función que imprime la solución del Requerimiento 4 en consola
     """
-    # TODO: Imprimir el resultado del requerimiento 4
-    pass
+    try:
+        origen = int(input("Id del nodo inicial: "))
+    except ValueError:
+        print("El identificador del nodo debe ser un número entero.\n")
+        return
+
+    inicio = logic.get_time()
+    resultado = logic.req_4(control, origen)
+    fin = logic.get_time()
+
+    if "error" in resultado:
+        print("\n" + resultado["error"] + "\n")
+        return
+
+    print("\nTiempo de ejecución (ms):", round(logic.delta_time(inicio, fin), 2))
+    print("Total de nodos alcanzables (incluyendo el inicial):", resultado["alcanzables"])
+    print("Total de nodos no alcanzables:", resultado["no_alcanzables"])
+    print("Nodo alcanzable más lejano en tiempo:", resultado["mas_lejano_tiempo"])
+    print("Nodo alcanzable más lejano en distancia:", resultado["mas_lejano_distancia"])
+
+    filas = []
+    for nodo in primeros_y_ultimos(resultado["detalle"], 20, 10):
+        filas.append([nodo["id"],
+                      nodo["nodos_tiempo"], round(nodo["tiempo"], 2),
+                      nodo["nodos_distancia"], round(nodo["distancia"], 2)])
+    print("\nNodos alcanzables (ordenados por id):")
+    imprimir_tabla(["Id", "Nodos ruta tiempo mínimo", "Tiempo mínimo (s)",
+                    "Nodos ruta distancia mínima", "Distancia mínima (m)"], filas)
+    print()
 
 
 def print_req_5(control):

@@ -180,12 +180,58 @@ def req_2(catalog):
     pass
 
 
-def req_3(catalog):
+def req_3(catalog, origen, destino):
     """
     Retorna el resultado del requerimiento 3
     """
     # TODO: Modificar el requerimiento 3
-    pass
+    
+    inicio = get_time()
+    
+    grafo = catalog["grafo_dirigido"]
+    
+    if not D.contains_vertex(grafo, origen):
+        return {"error": "El nodo de origen " + str(origen) + " no existe en el grafo."}
+    
+    if not D.contains_vertex(grafo, destino):
+        return {"error": "El nodo de destino " + str(destino) + " no existe en el grafo."}
+        
+    estructura = DIJ.dijkstra(grafo, origen)
+    
+    if not DIJ.has_path_to(estructura, destino):
+        return {"error": "No existe una ruta entre el nodo " + str(origen) +
+        " y el nodo " + str(destino) + "."}
+    
+    camino = DIJ.path_to(estructura, destino)
+    nodos = al.new_list()
+    arcos = al.new_list()
+    distancia_total = 0.0
+    tiempo_total = 0.0
+    anterior = None
+    
+    
+    while not st.is_empty(camino):
+        actual = st.pop(camino)
+        al.add_last(nodos, D.get_vertex_information(grafo, actual))
+        
+        if anterior != None:
+            arco = mlp.get(catalog["info_arcos"], (anterior,actual))
+            al.add_last(arcos, arco)
+            distancia_total += arco["distance_m"]
+            tiempo_total += arco["travel_time_s"]
+        
+        anterior = actual
+    
+    
+    fin = get_time() 
+    
+    diferencia_tiempo = delta_time(inicio, fin)
+    
+    return {"nodos": nodos,
+        "arcos": arcos,
+        "distancia_total": distancia_total,
+        "tiempo_total": tiempo_total,
+        "tiempo_ejecucion": diferencia_tiempo}
 
 
 def contar_nodos_ruta(estructura, vertice, cuentas):

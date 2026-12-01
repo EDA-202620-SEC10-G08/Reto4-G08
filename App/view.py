@@ -167,8 +167,36 @@ def print_req_3(control):
         Función que imprime la solución del Requerimiento 3 en consola
     """
     # TODO: Imprimir el resultado del requerimiento 3
-    pass
+    origen = int(input("Id del nodo de origen: "))
+    destino = int(input("Id del nodo de destino: "))
+    
+    resultado = logic.req_3(control, origen, destino)
 
+    if "error" in resultado:
+        print(resultado["error"])
+        return
+    
+    print("\nTiempo de ejecución (ms):", round(resultado["tiempo_ejecucion"], 2))
+    print("Distancia total (m):", resultado["distancia_total"])
+    print("Tiempo estimado total de viaje (s):", resultado["tiempo_total"])
+    print("Número de nodos:", al.size(resultado["nodos"]))
+    print("Número de segmentos:", al.size(resultado["arcos"]))
+        
+    filas_nodos = []
+    for nodo in primeros_y_ultimos(resultado["nodos"], 10, 5):
+        filas_nodos.append([nodo["node_id"], nodo["latitude"], nodo["longitude"]])
+    print("\nNodos de la ruta (del origen al destino):")
+    imprimir_tabla(["Id", "Latitud", "Longitud"], filas_nodos)
+
+    filas_arcos = []
+    for arco in primeros_y_ultimos(resultado["arcos"], 20, 10):
+        nombre = arco["name"]
+        if nombre is None or nombre.strip() == "":
+            nombre = "Vía sin nombre"
+        filas_arcos.append([arco["edge_id"], nombre, round(arco["distance_m"], 2)])
+    print("\nSegmentos de la ruta (en el orden de la ruta):")
+    imprimir_tabla(["Id del arco", "Nombre de la vía", "Longitud (m)"], filas_arcos)
+    print()
 
 def print_req_4(control):
     """

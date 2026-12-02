@@ -238,7 +238,33 @@ def print_req_5(control):
         Función que imprime la solución del Requerimiento 5 en consola
     """
     # TODO: Imprimir el resultado del requerimiento 5
-    pass
+    
+    origen = int(input("Id del nodo inicial: "))
+    radio = float(input("Radio de la zona (km): "))
+
+    resultado = logic.req_5(control, origen, radio)
+
+    if "error" in resultado:
+        print("\n" + resultado["error"] + "\n")
+        return
+
+    print("\nTiempo de ejecución (ms):", resultado["tiempo_ejecucion"])
+    print("Número total de nodos de la red:", resultado["total_nodos"])
+    print("Número total de arcos de la red:", resultado["total_arcos"])
+    print("Costo total de la red (m):", resultado["costo_total"])
+    print("Número de semáforos en la red:", resultado["semaforos"])
+
+    filas = []
+    for conexion in primeros_y_ultimos(resultado["conexiones"], 20, 10):
+        nombre = conexion["name"]
+        if nombre is None or nombre.strip() == "":
+            nombre = "Vía sin nombre"
+        filas.append([conexion["edge_id"], conexion["origen"], conexion["destino"],
+                      nombre, round(conexion["distancia"], 2)])
+    print("\nConexiones de la red (ordenadas por vértice menor y luego mayor):")
+    imprimir_tabla(["Id del arco", "Nodo origen", "Nodo destino", "Nombre de la vía",
+                    "Distancia (m)"], filas)
+    print()
 
 
 def print_req_6(control):

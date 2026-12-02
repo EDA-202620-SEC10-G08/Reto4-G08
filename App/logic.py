@@ -7,6 +7,9 @@ from DataStructures.Graph import dijkstra as DIJ
 from DataStructures.List import array_list as al
 from DataStructures.Map import map_linear_probing as mlp
 from DataStructures.Stack import stack as st
+import math
+from DataStructures.Graph import edge as E
+from DataStructures.Graph import prim as PRIM
 
 csv.field_size_limit(2147483647)
 # La carpeta Data esta junto a la carpeta App, sin importar desde donde se ejecute
@@ -313,13 +316,102 @@ def req_4(catalog, origen):
             "mas_lejano_distancia": mas_lejano_distancia,
             "detalle": detalle}
 
+def haversine(lat1, lon1, lat2, lon2):
+    R = 6371
+    lat1, lon1, lat2, lon2 = math.radians(lat1), math.radians(lon1), math.radians(lat2), math.radians(lon2)
+    dlat = lat2 - lat1
+    dlon = lon2 - lon1
+    a = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    c = 2 * math.asin(math.sqrt(a))
+    return R * c
 
-def req_5(catalog):
+
+def comparar_arcos_red(arco1, arco2):
+    if arco1["menor"] != arco2["menor"]:
+        return arco1["menor"] < arco2["menor"]
+    return arco1["mayor"] < arco2["mayor"]
+
+def req_5(catalog, origen, radio):
     """
     Retorna el resultado del requerimiento 5
     """
     # TODO: Modificar el requerimiento 5
-    pass
+    grafo = catalog["grafo_no_dirigido"]
+    
+    if not D.contains_vertex(grafo, origen):
+        return {"error": "El nodo de origen " + str(origen) + " no existe en el grafo."}
+
+    visitados = BFS.bfs(grafo, origen)
+    alcanzables = mlp.key_set(visitados)
+
+    
+    info_origen = D.get_vertex_information(grafo, origen)
+    en_zona = mlp.new_map(al.size(alcanzables), 0.5)
+    
+    for i in range(al.size(alcanzables)):
+        nodo_id = al.get_element(alcanzables, i)
+        info = D.get_vertex_information(grafo, nodo_id)
+        distancia = haversine(info_origen["latitude"], info_origen["longitude"],
+                          info["latitude"], info["longitude"])
+        
+        if distancia <= radio:
+            mlp.put(en_zona, nodo_id, True)
+    
+    zona = mlp.key_set(en_zona)
+    
+    sub = D.new_graph(al.size(zona))
+    
+    for i in range(al.size(zona)):
+        nodo_id = al.get_element(zona, i)
+        D.insert_vertex(sub, nodo_id, D.get_vertex_information(grafo, nodo_id))
+    
+    for i in range(al.size(zona)):
+        u = al.get_element(zona, i)
+        arcos_u = D.edges_vertex(grafo, u)
+        for j in range(al.size(arcos_u)):
+            arco = al.get_element(arcos_u, j)
+            w = E.to(arco)
+            if mlp.contains(en_zona, w):
+                D.add_edge(sub, u, w, E.weight(arco))
+
+    mst = PRIM.prim_mst(sub, origen)
+    arcos_mst = PRIM.edges_mst(sub, mst)
+
+    conexiones = al.new_list()
+    costo_total = 0.0
+    nodos_red = mlp.new_map(al.size(zona), 0.5)
+    mlp.put(nodos_red, origen, True)
+
+    for i in range(al.size(arcos_mst)):
+        a = al.get_element(arcos_mst, i)
+        info_arco = mlp.get(catalog["info_arcos_no_dirigido"], (a["from"], a["to"]))
+        al.add_last(conexiones, {"edge_id": info_arco["edge_id"],
+                                 "origen": a["from"],
+                                 "destino": a["to"],
+                                 "name": info_arco["name"],
+                                 "distancia": a["weight"],
+                                 "menor": min(a["from"], a["to"]),
+                                 "mayor": max(a["from"], a["to"])})
+        costo_total += a["weight"]
+        mlp.put(nodos_red, a["from"], True)
+        mlp.put(nodos_red, a["to"], True)
+
+    semaforos = 0
+    lista_nodos_red = mlp.key_set(nodos_red)
+    for i in range(al.size(lista_nodos_red)):
+        nodo_id = al.get_element(lista_nodos_red, i)
+        if D.get_vertex_information(grafo, nodo_id)["traffic_signal"]:
+            semaforos += 1
+
+    conexiones = al.merge_sort(conexiones, comparar_arcos_red)
+
+    fin = get_time()
+    return {"total_nodos": mlp.size(nodos_red),
+            "total_arcos": al.size(conexiones),
+            "costo_total": costo_total,
+            "semaforos": semaforos,
+            "conexiones": conexiones,
+            "tiempo_ejecucion": delta_time(inicio, fin)}
 
 def req_6(catalog, origen, destino):
     """

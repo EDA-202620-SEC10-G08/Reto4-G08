@@ -336,6 +336,7 @@ def req_5(catalog, origen, radio):
     Retorna el resultado del requerimiento 5
     """
     # TODO: Modificar el requerimiento 5
+    inicio = get_time()
     grafo = catalog["grafo_no_dirigido"]
     
     if not D.contains_vertex(grafo, origen):

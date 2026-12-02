@@ -24,6 +24,7 @@ def new_logic():
             "info_arcos_no_dirigido": mlp.new_map(1000, 0.5),
             "lista_nodos": al.new_list(),
             "lista_arcos": al.new_list(),
+            "grafo_semaforos": D.new_graph(1000),
             "resumen": {}}
 
 
@@ -46,6 +47,7 @@ def load_data(catalog, filename):
     grafo = catalog["grafo_dirigido"]
     grafo_nd = catalog["grafo_no_dirigido"]
     grafo_t = catalog["grafo_dirigido_tiempo"]
+    grafo_s = catalog["grafo_semaforos"]
     semaforos = 0
     un_sentido = 0
     arco_mayor_tiempo = None
@@ -60,6 +62,7 @@ def load_data(catalog, filename):
             D.insert_vertex(grafo, nodo["node_id"], nodo)
             D.insert_vertex(grafo_nd, nodo["node_id"], nodo)
             D.insert_vertex(grafo_t, nodo["node_id"], nodo)
+            D.insert_vertex(grafo_s, nodo["node_id"], nodo)
             al.add_last(catalog["lista_nodos"], nodo)
             if nodo["traffic_signal"]:
                 semaforos += 1
@@ -89,6 +92,15 @@ def load_data(catalog, filename):
 
             D.add_edge(grafo_t, arco["source"], arco["target"], arco["travel_time_s"])
 
+            peso_s = arco["travel_time_s"]
+            info_target = D.get_vertex_information(grafo, arco["target"])
+
+            if info_target["traffic_signal"]:
+                peso_s += 30
+                
+            D.add_edge(grafo_s, arco["source"], arco["target"], peso_s)
+            
+            
             D.add_edge(grafo_nd, arco["source"], arco["target"], arco["distance_m"])
             mlp.put(catalog["info_arcos_no_dirigido"], (arco["source"], arco["target"]), arco)
             if arco["oneway"] and not mlp.contains(catalog["info_arcos_no_dirigido"],
@@ -194,7 +206,7 @@ def req_3(catalog, origen, destino):
         return {"error": "El nodo de origen " + str(origen) + " no existe en el grafo."}
     
     if not D.contains_vertex(grafo, destino):
-        return {"error": "El nodo de destino " + str(destino) + " no existe en el grafo."}
+            return {"error": "El nodo de destino " + str(destino) + " no existe en el grafo."}
         
     estructura = DIJ.dijkstra(grafo, origen)
     
@@ -309,14 +321,100 @@ def req_5(catalog):
     # TODO: Modificar el requerimiento 5
     pass
 
-def req_6(catalog):
+def req_6(catalog, origen, destino):
     """
     Retorna el resultado del requerimiento 6
     """
     # TODO: Modificar el requerimiento 6
-    pass
+    inicio = get_time()
+    grafo = catalog["grafo_dirigido"]
+
+    if not D.contains_vertex(grafo, origen):
+        return {"error": "El nodo de origen " + str(origen) + " no existe en el grafo."}
+
+    if not D.contains_vertex(grafo, destino):
+        return {"error": "El nodo de destino " + str(destino) + " no existe en el grafo."}
+    
+    estructura_ida = DIJ.dijkstra(catalog["grafo_semaforos"], origen)
+    
+    if not DIJ.has_path_to(estructura_ida, destino):
+        return {"error": "No existe una ruta entre el nodo " + str(origen) +
+        " y el nodo " + str(destino) + "."}
+    
+    
+    camino = DIJ.path_to(estructura_ida, destino)
+    
+    
+    arcos_ida = al.new_list()
+    distancia_ida = 0.0
+    tiempo_ida = 0.0
+    semaforos_ida = 0.0
+    anterior = None
+    
+    
+    while not st.is_empty(camino):
+        actual = st.pop(camino)
+        
+        info = D.get_vertex_information(grafo, actual)
+        
+        if info["traffic_signal"] and actual != origen and  actual != destino:
+            tiempo_ida += 30
+            semaforos_ida += 30
+            
+        if anterior is not None:
+            arco = mlp.get(catalog["info_arcos"], (anterior, actual))
+            al.add_last(arcos_ida, arco)
+            distancia_ida += arco["distance_m"]
+            tiempo_ida += arco["travel_time_s"]
+
+        anterior = actual
+    
+    estructura_vuelta = BFS.bfs(grafo, destino)
+    
+    if not BFS.has_path_to(origen, estructura_vuelta):
+        return {"error": "No existe una ruta entre el nodo " + str(origen) +
+        " y el nodo " + str(destino) + "."}
+        
+    camino = BFS.path_to(origen, estructura_vuelta)
+    
+    distancia_vuelta = 0.0
+    semaforos_vuelta = 0.0
+    tiempo_vuelta = 0.0
+    anterior = None
+    arcos_vuelta = al.new_list()
 
 
+    while not st.is_empty(camino):
+        actual = st.pop(camino)
+        
+        
+        info = D.get_vertex_information(grafo, actual)
+        if info["traffic_signal"] and actual != origen and actual != destino:
+            tiempo_vuelta += 30
+            semaforos_vuelta += 30
+            
+        if anterior is not None:
+            arco = mlp.get(catalog["info_arcos"], (anterior, actual))
+            al.add_last(arcos_vuelta, arco)
+            distancia_vuelta += arco["distance_m"]
+            tiempo_vuelta += arco["travel_time_s"]
+
+        anterior = actual
+    
+    fin = get_time()
+    
+    diferencia_tiempo = delta_time(inicio, fin)
+    
+    return {"arcos_ida": arcos_ida,
+            "distancia_ida": distancia_ida,
+            "tiempo_ida": tiempo_ida,
+            "semaforos_ida": semaforos_ida,
+            "arcos_vuelta": arcos_vuelta,
+            "distancia_vuelta": distancia_vuelta,
+            "tiempo_vuelta": tiempo_vuelta,
+            "semaforos_vuelta": semaforos_vuelta,
+            "tiempo_ejecucion": diferencia_tiempo
+            }
 # Funciones para medir tiempos de ejecucion
 
 def get_time():

@@ -246,7 +246,50 @@ def print_req_6(control):
         Función que imprime la solución del Requerimiento 6 en consola
     """
     # TODO: Imprimir el resultado del requerimiento 6
-    pass
+    origen = int(input("Id del nodo de origen: "))
+    destino = int(input("Id del nodo de destino: "))
+    
+    resultado = logic.req_6(control, origen, destino)
+
+    if "error" in resultado:
+        print(resultado["error"])
+        return
+
+    print("Tiempo de ejecución (ms):", resultado["tiempo_ejecucion"])
+    
+    print("Ruta Ida con Dijkstra, la que se encarga de obtener el camino con menor peso:")
+    print("Distancia total:", resultado["distancia_ida"])
+    print("Tiempo total (s):", resultado["tiempo_ida"])
+    print("Tiempo detenido en semáforos:", resultado["semaforos_ida"])
+    print("Número de arcos:", al.size(resultado["arcos_ida"]))
+
+
+    filas_ida = []
+    for arco in primeros_y_ultimos(resultado["arcos_ida"], 20, 10):
+        nombre = arco["name"]
+        if nombre is None or nombre.strip() == "":
+            nombre = "Vía sin nombre"
+        filas_ida.append([arco["edge_id"], nombre,
+                          round(arco["travel_time_s"], 2), round(arco["distance_m"], 2)])
+    imprimir_tabla(["Id del arco", "Nombre de la vía", "Tiempo (s)", "Longitud (m)"], filas_ida)
+
+
+    print("Ruta Vuelta con BFS, menos arcos:")
+    print("Distancia total:", resultado["distancia_vuelta"])
+    print("Tiempo total:",resultado["tiempo_vuelta"])
+    print("Tiempo detenido en semáforos :", resultado["semaforos_vuelta"])
+    print("Número de arcos:", al.size(resultado["arcos_vuelta"]))
+
+    filas_vuelta = []
+    for arco in primeros_y_ultimos(resultado["arcos_vuelta"], 20, 10):
+        nombre = arco["name"]
+        if nombre is None or nombre.strip() == "":
+            nombre = "Vía sin nombre"
+        filas_vuelta.append([arco["edge_id"], nombre,
+                             round(arco["travel_time_s"], 2), round(arco["distance_m"], 2)])
+    imprimir_tabla(["Id del arco", "Nombre de la vía", "Tiempo (s)", "Longitud (m)"], filas_vuelta)
+    print()
+
 
 # Se crea la lógica asociado a la vista
 control = new_logic()
@@ -279,7 +322,7 @@ def main():
         elif int(inputs) == 5:
             print_req_5(control)
 
-        elif int(inputs) == 5:
+        elif int(inputs) == 6:
             print_req_6(control)
 
         elif int(inputs) == 7:

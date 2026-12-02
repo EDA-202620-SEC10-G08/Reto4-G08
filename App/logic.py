@@ -106,8 +106,7 @@ def load_data(catalog, filename):
             
             D.add_edge(grafo_nd, arco["source"], arco["target"], arco["distance_m"])
             mlp.put(catalog["info_arcos_no_dirigido"], (arco["source"], arco["target"]), arco)
-            if arco["oneway"] and not mlp.contains(catalog["info_arcos_no_dirigido"],
-                                                   (arco["target"], arco["source"])):
+            if arco["oneway"]:
                 inverso = dict(arco)
                 inverso["source"] = arco["target"]
                 inverso["target"] = arco["source"]

@@ -14,8 +14,9 @@ def bfs_vertex(my_graph, source, visited_map):
     cola = q.new_queue()
     q.enqueue(cola, source)
     valor ={
-        "distance_to": 0,
-        "edge_from": None
+        "marked": True,
+        "edge_from": None,
+        "dist_to": 0
     }
     mlp.put(visited_map, source, valor)    
     while not q.is_empty(cola):
@@ -26,8 +27,9 @@ def bfs_vertex(my_graph, source, visited_map):
             if not mlp.contains(visited_map, vecino):
                 q.enqueue(cola, vecino)
                 valor = {
+                    "marked": True,
                     "edge_from": actual,
-                    "distance_to": mlp.get(visited_map, actual)["distance_to"] + 1
+                    "dist_to": mlp.get(visited_map, actual)["dist_to"] + 1
                 }
                 mlp.put(visited_map,vecino, valor)
         

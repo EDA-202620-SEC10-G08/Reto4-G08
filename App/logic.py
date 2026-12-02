@@ -341,6 +341,9 @@ def req_5(catalog, origen, radio):
     if not D.contains_vertex(grafo, origen):
         return {"error": "El nodo de origen " + str(origen) + " no existe en el grafo."}
 
+    if radio < 0:
+        return {"error": "El radio debe ser mayor o igual a 0."}
+    
     visitados = BFS.bfs(grafo, origen)
     alcanzables = mlp.key_set(visitados)
 

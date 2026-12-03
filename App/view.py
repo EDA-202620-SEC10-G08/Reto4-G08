@@ -70,9 +70,6 @@ def print_data(control, id):
     pass
 
 def imprimir_tabla(columnas, filas):
-    """
-    Imprime una tabla de texto alineada (sin librerías externas)
-    """
     anchos = []
     for i in range(len(columnas)):
         ancho = len(columnas[i])
@@ -80,20 +77,25 @@ def imprimir_tabla(columnas, filas):
             if len(str(fila[i])) > ancho:
                 ancho = len(str(fila[i]))
         anchos.append(ancho)
-    linea = "+" + "+".join("-" * (a + 2) for a in anchos) + "+"
+    linea = "+"
+    for ancho in anchos:
+        linea += "-" * (ancho + 2) + "+"
     print(linea)
-    print("| " + " | ".join(columnas[i].ljust(anchos[i]) for i in range(len(columnas))) + " |")
+    encabezado = "|"
+    for i in range(len(columnas)):
+        encabezado += " " + columnas[i] + " " * (anchos[i] - len(columnas[i])) + " |"
+    print(encabezado)
     print(linea)
     for fila in filas:
-        print("| " + " | ".join(str(fila[i]).ljust(anchos[i]) for i in range(len(columnas))) + " |")
+        texto = "|"
+        for i in range(len(columnas)):
+            valor = str(fila[i])
+            texto += " " + valor + " " * (anchos[i] - len(valor)) + " |"
+        print(texto)
     print(linea)
 
 
 def primeros_y_ultimos(lista, limite, n):
-    """
-    Retorna una lista de Python con todos los elementos si hay hasta "limite",
-    o con los primeros n y los ultimos n si hay mas.
-    """
     total = al.size(lista)
     elementos = []
     if total <= limite:
@@ -111,20 +113,13 @@ def print_req_1(control):
     """
         Función que imprime la solución del Requerimiento 1 en consola
     """
-    # Paso 1: pedir los datos al usuario
-    try:
-        origen = int(input("Id del nodo de origen: "))
-        destino = int(input("Id del nodo de destino: "))
-    except ValueError:
-        print("Los identificadores de los nodos deben ser números enteros.\n")
-        return
+    origen = int(input("Id del nodo de origen: "))
+    destino = int(input("Id del nodo de destino: "))
 
-    # Paso 2: llamar a la lógica
     inicio = logic.get_time()
     resultado = logic.req_1(control, origen, destino)
     fin = logic.get_time()
 
-    # Paso 3: imprimir el resultado
     if "error" in resultado:
         print("\n" + resultado["error"] + "\n")
         return
@@ -202,11 +197,7 @@ def print_req_4(control):
     """
         Función que imprime la solución del Requerimiento 4 en consola
     """
-    try:
-        origen = int(input("Id del nodo inicial: "))
-    except ValueError:
-        print("El identificador del nodo debe ser un número entero.\n")
-        return
+    origen = int(input("Id del nodo inicial: "))
 
     inicio = logic.get_time()
     resultado = logic.req_4(control, origen)
